@@ -1,0 +1,148 @@
+:root{--bg:#f5f6f8;--card:#fff;--col:#e9ecf1;--fg:#1f2937;--muted:#6b7280;--accent:#2563eb;--border:#e5e7eb;--danger:#dc2626;
+  --c-open:#64748b;--c-progress:#f59e0b;--c-done:#16a34a}
+@media (prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--col:#18202e;--fg:#f3f4f6;--muted:#9ca3af;--border:#374151}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--accent);color:#fff;
+  padding-top:max(12px,env(safe-area-inset-top))}
+header h1{margin:0;font-size:1.3rem}
+.status{font-size:.8rem;opacity:.9}
+main{max-width:1200px;margin:0 auto;padding:16px}
+form{display:flex;gap:8px;flex-wrap:wrap;max-width:none}
+input[type=text]{flex:1 1 200px}
+input,button,.btn{font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg)}
+button,.btn{cursor:pointer}
+form button{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* Board: 3 Spalten, auf schmalen Displays untereinander */
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;align-items:start}
+@media (max-width:760px){.board{grid-template-columns:1fr}}
+.column{background:var(--col);border-radius:10px;padding:10px;border-top:4px solid var(--c-open);outline:2px dashed transparent}
+.column[data-status=progress]{border-top-color:var(--c-progress)}
+.column[data-status=done]{border-top-color:var(--c-done)}
+.column.over{outline-color:var(--accent)}
+.column h2{margin:2px 4px 10px;font-size:1rem;display:flex;justify-content:space-between}
+.column .count{color:var(--muted);font-weight:normal}
+ul{list-style:none;padding:0;margin:0;min-height:60px}
+
+li.card{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:8px 10px;margin-bottom:6px;cursor:grab;user-select:none;-webkit-user-select:none}
+li.card .handle{color:var(--muted);cursor:grab;touch-action:none;padding:4px 2px;font-size:1.1rem;line-height:1}
+li.card input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}
+li.card .text{flex:1;word-break:break-word}
+li.card.done .text{text-decoration:line-through;color:var(--muted)}
+li.card .due{font-size:.8rem;color:var(--muted);white-space:nowrap}
+li.card .due.overdue{color:var(--danger);font-weight:600}
+li.card .del{border:none;background:none;color:var(--danger);font-size:1.1rem;padding:2px 6px}
+li.card input.edit{flex:1;padding:4px 6px}
+li.placeholder{opacity:.35;border-style:dashed}
+li.ghost{position:fixed;z-index:1000;pointer-events:none;margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(2deg);opacity:.95}
+li.empty{color:var(--muted);text-align:center;padding:16px;font-size:.9rem}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+/* ---------- Formular ---------- */
+select{font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);max-width:200px}
+form button.secondary{background:var(--card);color:var(--accent);border-color:var(--accent)}
+
+
+/* ---------- Themen ---------- */
+li.topic{background:var(--card);border:1px solid var(--border);border-left:5px solid var(--accent);border-radius:8px;
+  margin-bottom:8px;padding:6px 6px 4px}
+li.topic.done .topic-head .text{text-decoration:line-through;color:var(--muted)}
+.topic-head{display:flex;align-items:center;gap:8px;padding:2px 4px 4px;cursor:grab;user-select:none;-webkit-user-select:none}
+.topic-head .handle{color:var(--muted);cursor:grab;touch-action:none;padding:4px 2px;font-size:1.1rem;line-height:1}
+.topic-head input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}
+.topic-head .text{flex:1;font-weight:600;word-break:break-word}
+.topic-head .toggle{border:none;background:none;padding:2px 4px;color:var(--muted);font-size:.9rem;width:22px}
+.topic-head .progress{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.topic-head .due{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.topic-head .due.overdue{color:var(--danger);font-weight:600}
+.topic-head .del{border:none;background:none;color:var(--danger);font-size:1.1rem;padding:2px 6px}
+.topic-head input.edit{flex:1;padding:4px 6px}
+ul.topic-list{min-height:34px;padding:4px 0 0 14px;border-radius:6px}
+ul.topic-list li.card{margin-bottom:4px;background:var(--col)}
+ul.topic-list li.empty{padding:8px;font-size:.8rem}
+li.topic.collapsed ul.topic-list{display:none}
+li.topic.over{outline:2px dashed var(--accent);outline-offset:2px}
+
+/* ---------- Suche & Filter ---------- */
+.filterbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding:8px;background:var(--col);border-radius:10px}
+.filterbar input[type=search]{flex:1 1 220px;font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg)}
+.filterbar select,.filterbar button{padding:8px 10px}
+.filterbar .chk{display:flex;align-items:center;gap:6px;font-size:.9rem;white-space:nowrap}
+.filterbar .chk input{width:18px;height:18px;margin:0}
+.filterbar .finfo{font-size:.85rem;color:var(--muted);margin-left:auto}
+.filterbar.active{outline:2px solid var(--accent)}
+.filterbar.active #fReset{border-color:var(--accent);color:var(--accent)}
+mark{background:#fde047;color:#111;border-radius:2px;padding:0 1px}
+
+/* ---------- Personen ---------- */
+.avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:50%;
+  color:#fff;font-size:.75rem;font-weight:700;line-height:1;box-shadow:0 0 0 2px var(--card)}
+
+/* ---------- Editor-Popup ---------- */
+dialog#editor{border:none;border-radius:12px;padding:0;width:min(440px,calc(100vw - 24px));background:var(--card);color:var(--fg);
+  box-shadow:0 20px 50px rgba(0,0,0,.35)}
+dialog#editor::backdrop{background:rgba(0,0,0,.45)}
+#edForm{display:flex;flex-direction:column;gap:6px;padding:18px}
+#edForm h3{margin:0 0 8px;font-size:1.1rem}
+#edForm label{font-size:.85rem;color:var(--muted);margin-top:6px}
+#edForm input,#edForm select{width:100%}
+.edrow{display:flex;gap:8px;align-items:center}
+.edrow input,.edrow select{flex:1;min-width:0}
+.edavatar{display:inline-flex;min-width:24px}
+.ghostbtn{white-space:nowrap;font-size:.85rem;padding:8px 10px}
+.ederror{color:var(--danger);min-height:1.2em;margin:4px 0 0;font-size:.85rem}
+.edbuttons{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.edbuttons .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+li.card,.topic-head{touch-action:manipulation}  /* kein Doppeltipp-Zoom */
+
+/* =========================================================
+   Responsive Layout
+   Smartphone  < 761 px : 1 Spalte (wie bisher)
+   Tablet      761–1279 : 3 schmale Spalten, Leisten untereinander
+   PC          ≥ 1280   : volle Breite, Eingabe- und Filterleiste untereinander, je einzeilig
+   Full HD     ≥ 1600   : größere Abstände
+   ========================================================= */
+.toolbar{display:flex;flex-direction:column;gap:12px;width:100%}
+.toolbar form,.toolbar .filterbar{width:100%;max-width:none;margin:0;padding:8px;background:var(--col);border-radius:10px}
+
+/* Smartphone: kompakter */
+@media (max-width:760px){
+  main{padding:10px}
+  form > *{flex:1 1 auto}
+  form input[type=text]{flex:1 1 100%}
+  .filterbar select{flex:1 1 45%}
+  .filterbar .finfo{margin-left:0}
+}
+
+/* Tablet: 3 Spalten, etwas kompaktere Karten */
+@media (min-width:761px) and (max-width:1279px){
+  main{max-width:none;padding:12px}
+  .board{gap:10px}
+  li.card{padding:7px 8px;gap:6px}
+}
+
+/* PC: volle Breite nutzen */
+@media (min-width:1280px){
+  main{max-width:none;padding:16px 24px}
+  .toolbar form{flex-wrap:nowrap;align-items:center}
+  .toolbar form input[type=text]{flex:1 1 auto;min-width:160px}
+  .toolbar .filterbar{flex-wrap:nowrap}
+  .toolbar .filterbar input[type=search]{flex:1 1 auto}
+  .board{gap:16px}
+  .column{padding:12px;min-height:calc(100vh - 220px)}
+  .column h2{font-size:1.05rem}
+}
+
+/* Full HD und größer */
+@media (min-width:1600px){
+  main{padding:20px 32px}
+  .board{gap:20px}
+}
+
+/* sehr breite Monitore (>2400 px): Lesbarkeit begrenzen */
+@media (min-width:2400px){
+  main{max-width:2400px}
+}

@@ -1,0 +1,2 @@
+Die Datei dexie.mjs in diesen Ordner legen (lib/dexie.mjs).
+Download: https://cdn.jsdelivr.net/npm/dexie@4/dist/dexie.mjs
