@@ -43,11 +43,6 @@
       <!-- Smartphone: nur Suchfeld sichtbar, Filter klappen bei Texteingabe aus -->
       <section class="filterbar" aria-label="Suche und Filter">
         <input id="search" type="search" placeholder="Suchen… ( / )" autocomplete="off" title="Sucht in Themen und Aufgaben (Taste / zum Fokussieren, Esc zum Leeren)">
-        <select id="fType" title="Typ">
-          <option value="all">Alle Typen</option>
-          <option value="topics">Nur Themen</option>
-          <option value="single">Nur Einzelaufgaben</option>
-        </select>
         <select id="fTopic" title="Thema">
           <option value="">Alle Themen</option>
         </select>
@@ -78,7 +73,6 @@
         <ul data-status="done"></ul>
       </div>
     </section>
-
   </main>
 
   <!-- Editor für Aufgaben/Themen -->
@@ -109,7 +103,7 @@
     </form>
   </dialog>
 
-  <!-- Anmeldung / Sync -->
+  <!-- Anmeldung / Sync / Daten -->
   <dialog id="syncDlg" aria-labelledby="sHeading">
     <form id="syncForm" class="dlgform" novalidate>
       <h3 id="sHeading">Synchronisierung</h3>
@@ -129,6 +123,12 @@
         <p id="sLast" class="muted"></p>
       </div>
       <p id="sHint" class="muted"></p>
+      <p id="sError" class="ederror" aria-live="polite"></p>
+      <div class="edbuttons">
+        <button type="button" id="sLogout">Abmelden</button>
+        <button type="button" id="sNow" class="primary">Jetzt synchronisieren</button>
+        <button type="submit" id="sLogin" class="primary">Anmelden</button>
+      </div>
 
       <div class="dlgsection">
         <h4>Daten</h4>
@@ -138,12 +138,9 @@
           <button type="button" id="clearDone" class="dangerbtn">Erledigte löschen</button>
         </div>
       </div>
-      <p id="sError" class="ederror" aria-live="polite"></p>
+
       <div class="edbuttons">
         <button type="button" id="sClose">Schließen</button>
-        <button type="button" id="sLogout">Abmelden</button>
-        <button type="button" id="sNow" class="primary">Jetzt synchronisieren</button>
-        <button type="submit" id="sLogin" class="primary">Anmelden</button>
       </div>
     </form>
   </dialog>

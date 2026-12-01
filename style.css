@@ -53,8 +53,8 @@ mark{background:#fde047;color:#111;border-radius:2px;padding:0 1px}
 .column[data-status=progress]{border-top-color:var(--c-progress)}
 .column[data-status=done]{border-top-color:var(--c-done)}
 .column.over{outline-color:var(--accent)}
-.column h2{margin:2px 4px 10px;font-size:1rem;display:flex;justify-content:space-between}
-.column .count{color:var(--muted);font-weight:normal}
+.column h2{margin:2px 4px 10px;font-size:1rem;display:flex;justify-content:space-between;align-items:center}
+.column .count{color:var(--muted);font-weight:normal;font-size:.9rem;font-variant-numeric:tabular-nums}
 ul{list-style:none;padding:0;margin:0;min-height:60px}
 
 li.card{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:8px;
@@ -113,7 +113,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlgform .datarow .btn{margin-top:0;font-size:inherit;color:var(--fg)}
 .dangerbtn{color:var(--danger);border-color:var(--danger)}
 
-
 /* =========================================================
    Responsive Layout
    Smartphone  < 761 px : 1 Spalte, Leisten eingeklappt
@@ -127,6 +126,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   .board{grid-template-columns:1fr}
   #addForm > *{flex:1 1 auto}
   #addForm input[type=text]{flex:1 1 100%}
+  #addForm select{max-width:none}
   .filterbar input[type=search]{flex:1 1 100%}
   .filterbar select{flex:1 1 45%;max-width:none}
   .filterbar .finfo{margin-left:0}

@@ -19,13 +19,10 @@ supabase_setup.sql (einmalig im Supabase SQL Editor ausführen), lib/dexie.mjs (
 5. Connect bzw. Settings -> API Keys: Project URL + Publishable Key in config.js
 6. App öffnen -> oben rechts auf den Status klicken -> anmelden
 
-## Angemeldete Person
-Automatisch, wenn der Name in der E-Mail steht (stephan.xyz@… -> Stephan),
-sonst im Sync-Dialog unter "Ich bin" auswählen (pro Gerät und E-Mail gespeichert).
-
-## Smartphone-Ansicht (< 761 px)
-Eingabe- und Suchleiste zeigen zunächst nur das Textfeld. Die übrigen Optionen klappen
-beim Tippen ins Eingabefeld bzw. bei Sucheingabe (oder aktivem Filter) aus.
+## Bedienung (Kurzfassung)
+- Spaltenzähler: erledigte / gesamte Aufgaben der Spalte (bei aktivem Filter: der angezeigten)
+- Synchronisierungs-Menü (Status oben rechts): Anmeldung, "Ich bin", Export/Import JSON, Erledigte löschen
+- Smartphone: Eingabe- und Suchleiste klappen erst bei Eingabe aus
 
 ## Updates
 APP_VERSION in app.js und CACHE in sw.js hochzählen, Dateien neu hochladen.

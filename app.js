@@ -7,7 +7,7 @@ import { isConfigured, isLoggedIn, login, logout, syncNow, scheduleSync, startSy
 import { liveQuery } from './lib/dexie.mjs';
 
 // App-Version: bei jeder Änderung zusammen mit CACHE in sw.js hochzählen
-const APP_VERSION = 'v12';
+const APP_VERSION = 'v13';
 
 const $ = s => document.querySelector(s);
 const lists = {};
@@ -21,12 +21,15 @@ let personsById = {};
 
 // ---------- Suche & Filter ----------
 const FILTER_KEY = 'todo.filters';
-const filters = { q: '', type: 'all', topic: '', due: 'all', hideDone: false };
-try { Object.assign(filters, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), { q: '' }); } catch {}
+const filters = { q: '', topic: '', due: 'all', hideDone: false };
+try {
+  const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}');
+  for (const k of ['topic', 'due', 'hideDone']) if (k in saved) filters[k] = saved[k];
+} catch {}
 
 const words = () => filters.q.toLowerCase().split(/\s+/).filter(Boolean);
 const textOk = (title, ws) => ws.every(w => title.toLowerCase().includes(w));
-const isFiltered = () => !!(filters.q.trim() || filters.type !== 'all' || filters.topic || filters.due !== 'all' || filters.hideDone);
+const isFiltered = () => !!(filters.q.trim() || filters.topic || filters.due !== 'all' || filters.hideDone);
 
 function addDays(isoDate, n) {
   const d = new Date(isoDate + 'T00:00');
@@ -82,19 +85,18 @@ function render(board) {
   const active = isFiltered();
   const taskOk = t => !(filters.hideDone && t.done) && textOk(t.title, ws) && dueOk(t.dueDate, t.done);
 
-  const visStandalone = (filters.type !== 'topics' && !filters.topic) ? standalone.filter(taskOk) : [];
+  // Einzelaufgaben ausblenden, wenn auf ein bestimmtes Thema gefiltert wird
+  const visStandalone = filters.topic ? [] : standalone.filter(taskOk);
 
   // Themen: Treffer über eigenen Titel/Datum (dann alle Aufgaben) oder über passende Aufgaben
   const visTopics = [];
-  if (filters.type !== 'single') {
-    for (const tp of board.topics) {
-      if (filters.topic && tp.id !== filters.topic) continue;
-      if (filters.hideDone && tp.status === 'done') continue;
-      const all = byTopic[tp.id] || [];
-      const selfHit = textOk(tp.title, ws) && dueOk(tp.dueDate, tp.status === 'done');
-      const shown = selfHit ? all.filter(t => !(filters.hideDone && t.done)) : all.filter(taskOk);
-      if (selfHit || shown.length) visTopics.push({ tp, all, shown, forceOpen: active && !selfHit });
-    }
+  for (const tp of board.topics) {
+    if (filters.topic && tp.id !== filters.topic) continue;
+    if (filters.hideDone && tp.status === 'done') continue;
+    const all = byTopic[tp.id] || [];
+    const selfHit = textOk(tp.title, ws) && dueOk(tp.dueDate, tp.status === 'done');
+    const shown = selfHit ? all.filter(t => !(filters.hideDone && t.done)) : all.filter(taskOk);
+    if (selfHit || shown.length) visTopics.push({ tp, all, shown, forceOpen: active && !selfHit });
   }
 
   for (const [status, ul] of Object.entries(lists)) {
@@ -103,17 +105,18 @@ function render(board) {
       ...visTopics.filter(v => v.tp.status === status).map(v => ({ kind: 'topic', v, order: v.tp.order }))
     ].sort((a, b) => a.order - b.order);
 
-    const total = standalone.filter(t => t.status === status).length +
-      board.topics.filter(t => t.status === status).reduce((n, tp) => n + (byTopic[tp.id]?.length || 0), 0);
-
     ul.innerHTML = '';
     if (!items.length) ul.append(emptyLi(active ? 'Keine Treffer' : 'Hierher ziehen'));
-    let shownCount = 0;
+
+    // Zähler: erledigte / gesamte Aufgaben der Spalte (Einzelaufgaben + Aufgaben in Themen)
+    const colTasks = [];
     for (const it of items) {
-      if (it.kind === 'task') { ul.append(createCard(it.t)); shownCount++; }
-      else { ul.append(createTopic(it.v.tp, it.v.shown, it.v.all, it.v.forceOpen)); shownCount += it.v.shown.length; }
+      if (it.kind === 'task') { ul.append(createCard(it.t)); colTasks.push(it.t); }
+      else { ul.append(createTopic(it.v.tp, it.v.shown, it.v.all, it.v.forceOpen)); colTasks.push(...it.v.shown); }
     }
-    ul.closest('.column').querySelector('.count').textContent = active ? `${shownCount} / ${total}` : total;
+    const cnt = ul.closest('.column').querySelector('.count');
+    cnt.textContent = `${colTasks.filter(t => t.done).length}/${colTasks.length}`;
+    cnt.title = active ? 'erledigt / gesamt (angezeigte Aufgaben)' : 'erledigt / gesamt';
   }
 
   $('.filterbar').classList.toggle('active', active);
@@ -452,7 +455,6 @@ function saveFilters() {
 
 function applyFilterUI() {
   $('#search').value = filters.q;
-  $('#fType').value = filters.type;
   $('#fDue').value = filters.due;
   $('#fHideDone').checked = filters.hideDone;
   $('#fTopic').value = filters.topic;
@@ -461,11 +463,9 @@ function applyFilterUI() {
 
 function onFilterChange() {
   filters.q = $('#search').value;
-  filters.type = $('#fType').value;
   filters.topic = $('#fTopic').value;
   filters.due = $('#fDue').value;
   filters.hideDone = $('#fHideDone').checked;
-  if (filters.topic && filters.type === 'single') { filters.type = 'all'; $('#fType').value = 'all'; }
   saveFilters();
   updateFilterExpanded();
   render();
@@ -480,9 +480,9 @@ $('#search').addEventListener('input', () => {
 $('#search').addEventListener('keydown', e => {
   if (e.key === 'Escape') { $('#search').value = ''; onFilterChange(); $('#search').blur(); }
 });
-['#fType', '#fTopic', '#fDue', '#fHideDone'].forEach(id => $(id).addEventListener('change', onFilterChange));
+['#fTopic', '#fDue', '#fHideDone'].forEach(id => $(id).addEventListener('change', onFilterChange));
 $('#fReset').addEventListener('click', () => {
-  Object.assign(filters, { q: '', type: 'all', topic: '', due: 'all', hideDone: false });
+  Object.assign(filters, { q: '', topic: '', due: 'all', hideDone: false });
   applyFilterUI();
   saveFilters();
   render();
@@ -503,7 +503,7 @@ applyFilterUI();
 // liveQuery: UI aktualisiert sich bei jeder DB-Änderung (auch durch Sync / andere Tabs)
 liveQuery(getBoard).subscribe({ next: render, error: console.error });
 
-// ---------- Formular & Aktionen ----------
+// ---------- Neue Aufgabe / neues Thema ----------
 function resetForm() {
   $('#title').value = '';
   $('#due').value = '';
@@ -527,6 +527,7 @@ $('#addTopicBtn').addEventListener('click', async () => {
   setTimeout(() => { $('#topicSel').value = tp.id; }, 50);   // neues Thema vorauswählen
 });
 
+// ---------- Daten (im Synchronisierungs-Menü) ----------
 $('#clearDone').addEventListener('click', () => {
   if (confirm('Alles in „Erledigt“ löschen (inkl. erledigter Themen)?')) clearDone();
 });
