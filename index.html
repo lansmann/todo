@@ -15,43 +15,47 @@
 <body>
   <header>
     <h1>ToDo</h1>
-    <span class="status"><span id="status"></span> · <span id="version" title="App-Version"></span></span>
+    <span class="status">
+      <button type="button" id="syncBtn" class="syncbtn" title="Synchronisierung">
+        <span id="syncDot" class="dot"></span><span id="status"></span>
+      </button>
+      · <span id="version" title="App-Version"></span>
+    </span>
   </header>
 
   <main>
     <div class="toolbar">
-    <form id="addForm">
-      <input id="title" type="text" placeholder="Neue Aufgabe / neues Thema…" autocomplete="off" required>
-      <input id="due" type="date" title="Fällig am">
-      <select id="topicSel" title="Thema der neuen Aufgabe">
-        <option value="">– ohne Thema –</option>
-      </select>
-      <button type="submit">+ Aufgabe</button>
-      <button type="button" id="addTopicBtn" class="secondary">+ Thema</button>
-    </form>
+      <form id="addForm">
+        <input id="title" type="text" placeholder="Neue Aufgabe / neues Thema…" autocomplete="off" required>
+        <input id="due" type="date" title="Fällig am">
+        <select id="topicSel" title="Thema der neuen Aufgabe">
+          <option value="">– ohne Thema –</option>
+        </select>
+        <button type="submit">+ Aufgabe</button>
+        <button type="button" id="addTopicBtn" class="secondary">+ Thema</button>
+      </form>
 
-    <section class="filterbar" aria-label="Suche und Filter">
-      <input id="search" type="search" placeholder="Suchen… ( / )" autocomplete="off" title="Sucht in Themen und Aufgaben (Taste / zum Fokussieren, Esc zum Leeren)">
-      <select id="fType" title="Typ">
-        <option value="all">Alle Typen</option>
-        <option value="topics">Nur Themen</option>
-        <option value="single">Nur Einzelaufgaben</option>
-      </select>
-      <select id="fTopic" title="Thema">
-        <option value="">Alle Themen</option>
-      </select>
-      <select id="fDue" title="Fälligkeit">
-        <option value="all">Alle Termine</option>
-        <option value="overdue">Überfällig</option>
-        <option value="today">Heute fällig</option>
-        <option value="week">Nächste 7 Tage</option>
-        <option value="nodate">Ohne Datum</option>
-      </select>
-      <label class="chk"><input id="fHideDone" type="checkbox"> Erledigte ausblenden</label>
-      <button type="button" id="fReset" title="Alle Filter zurücksetzen">Zurücksetzen</button>
-      <span id="fInfo" class="finfo" aria-live="polite"></span>
-    </section>
-
+      <section class="filterbar" aria-label="Suche und Filter">
+        <input id="search" type="search" placeholder="Suchen… ( / )" autocomplete="off" title="Sucht in Themen und Aufgaben (Taste / zum Fokussieren, Esc zum Leeren)">
+        <select id="fType" title="Typ">
+          <option value="all">Alle Typen</option>
+          <option value="topics">Nur Themen</option>
+          <option value="single">Nur Einzelaufgaben</option>
+        </select>
+        <select id="fTopic" title="Thema">
+          <option value="">Alle Themen</option>
+        </select>
+        <select id="fDue" title="Fälligkeit">
+          <option value="all">Alle Termine</option>
+          <option value="overdue">Überfällig</option>
+          <option value="today">Heute fällig</option>
+          <option value="week">Nächste 7 Tage</option>
+          <option value="nodate">Ohne Datum</option>
+        </select>
+        <label class="chk"><input id="fHideDone" type="checkbox"> Erledigte ausblenden</label>
+        <button type="button" id="fReset" title="Alle Filter zurücksetzen">Zurücksetzen</button>
+        <span id="fInfo" class="finfo" aria-live="polite"></span>
+      </section>
     </div>
 
     <section class="board">
@@ -76,8 +80,9 @@
     </footer>
   </main>
 
+  <!-- Editor für Aufgaben/Themen -->
   <dialog id="editor" aria-labelledby="edHeading">
-    <form id="edForm" novalidate>
+    <form id="edForm" class="dlgform" novalidate>
       <h3 id="edHeading">Bearbeiten</h3>
       <label for="edTitle">Name</label>
       <input id="edTitle" type="text" autocomplete="off">
@@ -99,6 +104,31 @@
       <div class="edbuttons">
         <button type="button" id="edCancel">Abbrechen</button>
         <button type="submit" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Anmeldung / Sync -->
+  <dialog id="syncDlg" aria-labelledby="sHeading">
+    <form id="syncForm" class="dlgform" novalidate>
+      <h3 id="sHeading">Synchronisierung</h3>
+      <div id="sLoginBox">
+        <label for="sEmail">E-Mail</label>
+        <input id="sEmail" type="email" autocomplete="username">
+        <label for="sPw">Passwort</label>
+        <input id="sPw" type="password" autocomplete="current-password">
+      </div>
+      <div id="sInfoBox">
+        <p id="sWho"></p>
+        <p id="sLast" class="muted"></p>
+      </div>
+      <p id="sHint" class="muted"></p>
+      <p id="sError" class="ederror" aria-live="polite"></p>
+      <div class="edbuttons">
+        <button type="button" id="sClose">Schließen</button>
+        <button type="button" id="sLogout">Abmelden</button>
+        <button type="button" id="sNow" class="primary">Jetzt synchronisieren</button>
+        <button type="submit" id="sLogin" class="primary">Anmelden</button>
       </div>
     </form>
   </dialog>

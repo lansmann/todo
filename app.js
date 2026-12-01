@@ -1,9 +1,13 @@
 import {
-  addTodo, updateTodo, moveTodo, setTodoDone, deleteTodo,
-  addTopic, updateTopic, moveTopic, setTopicDone, toggleTopicCollapsed, deleteTopic,
-  getBoard, clearDone, exportAll, importAll, saveItem
+  addTodo, moveTodo, setTodoDone, deleteTodo,
+  addTopic, moveTopic, setTopicDone, toggleTopicCollapsed, deleteTopic,
+  getBoard, clearDone, exportAll, importAll, saveItem, pendingCount
 } from './db.js';
+import { isConfigured, isLoggedIn, login, logout, syncNow, scheduleSync, startSync, onSyncState } from './sync.js';
 import { liveQuery } from './lib/dexie.mjs';
+
+// App-Version: bei jeder Änderung zusammen mit CACHE in sw.js hochzählen
+const APP_VERSION = 'v9';
 
 const $ = s => document.querySelector(s);
 const lists = {};
@@ -12,18 +16,23 @@ document.querySelectorAll('.board > .column > ul').forEach(ul => lists[ul.datase
 let drag = null;          // aktiver Drag-Vorgang
 let pending = null;       // Rendern während Drag zurückstellen
 let today = '';
+let lastBoard = null;
+let personsById = {};
 
-// ---------- Rendering ----------
 // ---------- Suche & Filter ----------
 const FILTER_KEY = 'todo.filters';
 const filters = { q: '', type: 'all', topic: '', due: 'all', hideDone: false };
 try { Object.assign(filters, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'), { q: '' }); } catch {}
-let lastBoard = null;
-let personsById = {};
 
 const words = () => filters.q.toLowerCase().split(/\s+/).filter(Boolean);
 const textOk = (title, ws) => ws.every(w => title.toLowerCase().includes(w));
 const isFiltered = () => !!(filters.q.trim() || filters.type !== 'all' || filters.topic || filters.due !== 'all' || filters.hideDone);
+
+function addDays(isoDate, n) {
+  const d = new Date(isoDate + 'T00:00');
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString('sv-SE');   // YYYY-MM-DD in lokaler Zeit
+}
 
 function dueOk(date, done) {
   switch (filters.due) {
@@ -35,13 +44,7 @@ function dueOk(date, done) {
   }
 }
 
-function addDays(iso, n) {
-  const d = new Date(iso + 'T00:00');
-  d.setDate(d.getDate() + n);
-  return d.toLocaleDateString('sv-SE');   // YYYY-MM-DD in lokaler Zeit
-}
-
-// Text mit hervorgehobenen Suchtreffern (DOM-sicher, kein innerHTML)
+// Text mit hervorgehobenen Suchtreffern (DOM-sicher)
 function highlight(target, title) {
   const ws = words();
   target.textContent = '';
@@ -64,11 +67,12 @@ function highlight(target, title) {
 
 // ---------- Rendering ----------
 function render(board) {
-  if (drag) { pending = board; return; }
+  if (drag) { pending = board || lastBoard; return; }
   if (board) lastBoard = board; else board = lastBoard;
   if (!board) return;
   personsById = Object.fromEntries((board.persons || []).map(p => [p.id, p]));
   today = new Date().toLocaleDateString('sv-SE');
+
   const topicIds = new Set(board.topics.map(t => t.id));
   const byTopic = {};
   for (const t of board.todos) if (t.topicId && topicIds.has(t.topicId)) (byTopic[t.topicId] ||= []).push(t);
@@ -78,9 +82,7 @@ function render(board) {
   const active = isFiltered();
   const taskOk = t => !(filters.hideDone && t.done) && textOk(t.title, ws) && dueOk(t.dueDate, t.done);
 
-  // Einzelaufgaben
-  const showStandalone = filters.type !== 'topics' && !filters.topic;
-  const visStandalone = showStandalone ? standalone.filter(taskOk) : [];
+  const visStandalone = (filters.type !== 'topics' && !filters.topic) ? standalone.filter(taskOk) : [];
 
   // Themen: Treffer über eigenen Titel/Datum (dann alle Aufgaben) oder über passende Aufgaben
   const visTopics = [];
@@ -95,7 +97,6 @@ function render(board) {
     }
   }
 
-  let hits = 0;
   for (const [status, ul] of Object.entries(lists)) {
     const items = [
       ...visStandalone.filter(t => t.status === status).map(t => ({ kind: 'task', t, order: t.order })),
@@ -112,20 +113,12 @@ function render(board) {
       if (it.kind === 'task') { ul.append(createCard(it.t)); shownCount++; }
       else { ul.append(createTopic(it.v.tp, it.v.shown, it.v.all, it.v.forceOpen)); shownCount += it.v.shown.length; }
     }
-    hits += items.length;
     ul.closest('.column').querySelector('.count').textContent = active ? `${shownCount} / ${total}` : total;
   }
 
   $('.filterbar').classList.toggle('active', active);
   $('#fInfo').textContent = active ? `${visStandalone.length} Aufgaben, ${visTopics.length} Themen` : '';
   updateTopicSelect(board.topics);
-}
-
-function emptyLi(text) {
-  const e = document.createElement('li');
-  e.className = 'empty';
-  e.textContent = text;
-  return e;
 }
 
 function el(tag, cls, text) {
@@ -135,6 +128,8 @@ function el(tag, cls, text) {
   return e;
 }
 
+const emptyLi = text => el('li', 'empty', text);
+
 function dueEl(item, isDone) {
   const due = el('span', 'due' + (!isDone && item.dueDate < today ? ' overdue' : ''),
     new Date(item.dueDate + 'T00:00').toLocaleDateString('de-DE'));
@@ -142,11 +137,28 @@ function dueEl(item, isDone) {
   return due;
 }
 
+function avatar(p) {
+  const a = el('span', 'avatar', p.initial || p.name[0]);
+  a.style.background = p.color;
+  a.title = p.name;
+  a.setAttribute('aria-label', 'Person: ' + p.name);
+  return a;
+}
+
+function delButton(title, onClick) {
+  const b = el('button', 'del', '✕');
+  b.type = 'button';
+  b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
 function createCard(t) {
   const li = el('li', 'card' + (t.done ? ' done' : ''));
   li.dataset.id = t.id;
   li.dataset.order = t.order;
   li.dataset.kind = 'task';
+  li.title = 'Doppelklick: bearbeiten';
 
   const handle = el('span', 'handle', '⠿');
   handle.title = 'Ziehen zum Verschieben';
@@ -159,19 +171,13 @@ function createCard(t) {
 
   const text = el('span', 'text');
   highlight(text, t.title);
-  li.title = 'Doppelklick: bearbeiten';
-  bindEdit(li, 'task', t);
 
   li.append(handle, cb, text);
   if (t.dueDate) li.append(dueEl(t, t.done));
   if (personsById[t.assigneeId]) li.append(avatar(personsById[t.assigneeId]));
+  li.append(delButton('Löschen', () => deleteTodo(t.id)));
 
-  const del = el('button', 'del', '✕');
-  del.type = 'button';
-  del.title = 'Löschen';
-  del.addEventListener('click', () => deleteTodo(t.id));
-  li.append(del);
-
+  bindEdit(li, 'task', t);
   li.addEventListener('pointerdown', e => onPointerDown(e, li, 'task'));
   return li;
 }
@@ -184,6 +190,7 @@ function createTopic(tp, tasks, allTasks = tasks, forceOpen = false) {
   li.dataset.kind = 'topic';
 
   const head = el('div', 'topic-head');
+  head.title = 'Doppelklick: Thema bearbeiten';
   const handle = el('span', 'handle', '⠿');
   handle.title = 'Thema ziehen';
 
@@ -200,8 +207,6 @@ function createTopic(tp, tasks, allTasks = tasks, forceOpen = false) {
 
   const text = el('span', 'text');
   highlight(text, tp.title);
-  head.title = 'Doppelklick: Thema bearbeiten';
-  bindEdit(head, 'topic', tp);
 
   const progress = el('span', 'progress', `${allTasks.filter(t => t.done).length}/${allTasks.length}`);
   progress.title = 'erledigt / gesamt';
@@ -209,14 +214,11 @@ function createTopic(tp, tasks, allTasks = tasks, forceOpen = false) {
   head.append(handle, cb, toggle, text, progress);
   if (tp.dueDate) head.append(dueEl(tp, tp.status === 'done'));
   if (personsById[tp.assigneeId]) head.append(avatar(personsById[tp.assigneeId]));
-
-  const del = el('button', 'del', '✕');
-  del.type = 'button';
-  del.title = 'Thema löschen (Aufgaben bleiben erhalten)';
-  del.addEventListener('click', () => {
+  head.append(delButton('Thema löschen (Aufgaben bleiben erhalten)', () => {
     if (confirm(`Thema „${tp.title}“ löschen?\nDie Aufgaben bleiben als Einzelaufgaben erhalten.`)) deleteTopic(tp.id);
-  });
-  head.append(del);
+  }));
+
+  bindEdit(head, 'topic', tp);
   head.addEventListener('pointerdown', e => onPointerDown(e, li, 'topic'));
 
   const ul = el('ul', 'topic-list');
@@ -228,17 +230,32 @@ function createTopic(tp, tasks, allTasks = tasks, forceOpen = false) {
   return li;
 }
 
-// ---------- Personen-Symbol ----------
-function avatar(p) {
-  const a = el('span', 'avatar', p.initial || p.name[0]);
-  a.style.background = p.color;
-  a.title = p.name;
-  a.setAttribute('aria-label', 'Person: ' + p.name);
-  return a;
+function fillSelect(sel, topics) {
+  const cur = sel.value;
+  sel.length = 1;
+  for (const tp of topics) {
+    const o = el('option', '', tp.title);
+    o.value = tp.id;
+    sel.append(o);
+  }
+  sel.value = topics.some(t => t.id === cur) ? cur : '';
+}
+
+function updateTopicSelect(topics) {
+  fillSelect($('#topicSel'), topics);
+  const f = $('#fTopic');
+  fillSelect(f, topics);
+  if (topics.some(t => t.id === filters.topic)) f.value = filters.topic;
+  else if (filters.topic) {                 // gefiltertes Thema wurde gelöscht
+    filters.topic = '';
+    f.value = '';
+    saveFilters();
+    queueMicrotask(() => render());
+  }
 }
 
 // ---------- Editor-Popup ----------
-// Maus: dblclick. Touch: eigene Doppeltipp-Erkennung (dblclick ist mobil unzuverlässig)
+// Maus: dblclick. Touch: eigene Doppeltipp-Erkennung
 function bindEdit(target, kind, item) {
   const ignore = e => e.target.closest('input, button, select, .handle');
   target.addEventListener('dblclick', e => {
@@ -290,7 +307,7 @@ $('#edPerson').addEventListener('change', updateEdPreview);
 $('#edDueClear').addEventListener('click', () => { $('#edDue').value = ''; $('#edDue').focus(); });
 $('#edPersonClear').addEventListener('click', () => { $('#edPerson').value = ''; updateEdPreview(); });
 $('#edCancel').addEventListener('click', () => dlg.close());
-dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });   // Klick neben das Popup
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('close', () => { editing = null; });
 
 $('#edForm').addEventListener('submit', async e => {
@@ -298,35 +315,9 @@ $('#edForm').addEventListener('submit', async e => {
   if (!editing) return;
   const title = $('#edTitle').value.trim();
   if (!title) { $('#edError').textContent = 'Name darf nicht leer sein.'; $('#edTitle').focus(); return; }
-  await saveItem(editing.kind, editing.id, {
-    title, dueDate: $('#edDue').value, assigneeId: $('#edPerson').value
-  });
+  await saveItem(editing.kind, editing.id, { title, dueDate: $('#edDue').value, assigneeId: $('#edPerson').value });
   dlg.close();
 });
-
-function fillSelect(sel, topics) {
-  const cur = sel.value;
-  sel.length = 1;
-  for (const tp of topics) {
-    const o = el('option', '', tp.title);
-    o.value = tp.id;
-    sel.append(o);
-  }
-  sel.value = topics.some(t => t.id === cur) ? cur : '';
-}
-
-function updateTopicSelect(topics) {
-  fillSelect($('#topicSel'), topics);
-  const f = $('#fTopic');
-  fillSelect(f, topics);
-  if (topics.some(t => t.id === filters.topic)) f.value = filters.topic;
-  else if (filters.topic) {                 // gefiltertes Thema wurde gelöscht
-    filters.topic = '';
-    f.value = '';
-    saveFilters();
-    queueMicrotask(() => render());
-  }
-}
 
 // ---------- Drag & Drop (Pointer Events: Maus + Touch + Stift) ----------
 // Maus: ganze Karte / Themen-Kopf ziehbar. Touch: nur über den Anfasser ⠿.
@@ -374,8 +365,7 @@ document.addEventListener('pointermove', e => {
   if (col) {
     target = col;
     ul = col.querySelector(':scope > ul');
-    // Aufgaben können in ein Thema gezogen werden, Themen nicht ineinander
-    if (drag.kind === 'task') {
+    if (drag.kind === 'task') {          // Aufgaben können in ein Thema gezogen werden
       const topicEl = hit.closest('li.topic');
       if (topicEl) { target = topicEl; ul = topicEl.querySelector('.topic-list'); }
     }
@@ -466,8 +456,8 @@ $('#fReset').addEventListener('click', () => {
   render();
 });
 
-// Taste "/" oder Strg+F fokussiert die Suche
 document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
   const typing = e.target.closest?.('input, textarea, select');
   if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) {
     e.preventDefault();
@@ -478,7 +468,7 @@ document.addEventListener('keydown', e => {
 
 applyFilterUI();
 
-// liveQuery: UI aktualisiert sich bei jeder DB-Änderung (auch aus anderen Tabs)
+// liveQuery: UI aktualisiert sich bei jeder DB-Änderung (auch durch Sync / andere Tabs)
 liveQuery(getBoard).subscribe({ next: render, error: console.error });
 
 // ---------- Formular & Aktionen ----------
@@ -501,7 +491,7 @@ $('#addTopicBtn').addEventListener('click', async () => {
   if (!title) { $('#title').focus(); return; }
   const tp = await addTopic(title, $('#due').value);
   resetForm();
-  setTimeout(() => { $('#topicSel').value = tp.id; }, 50);
+  setTimeout(() => { $('#topicSel').value = tp.id; }, 50);   // neues Thema vorauswählen
 });
 
 $('#clearDone').addEventListener('click', () => {
@@ -530,14 +520,86 @@ $('#importFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 
-// ---------- Online-Status ----------
-// App-Version: bei jeder Änderung zusammen mit CACHE in sw.js hochzählen
-const APP_VERSION = 'v8';
+// ---------- Sync-Status & Anmeldung ----------
 $('#version').textContent = APP_VERSION;
-const setStatus = () => $('#status').textContent = navigator.onLine ? 'online' : 'offline';
-addEventListener('online', setStatus);
-addEventListener('offline', setStatus);
-setStatus();
+let syncState = { phase: 'local' };
+let pendingN = 0;
+
+function updateStatus() {
+  const s = syncState;
+  let text, dot = s.phase;
+  switch (s.phase) {
+    case 'local':     text = navigator.onLine ? 'lokal' : 'offline'; break;
+    case 'loggedout': text = 'nicht angemeldet'; break;
+    case 'offline':   text = pendingN ? `offline · ${pendingN} ausstehend` : 'offline'; break;
+    case 'syncing':   text = 'synchronisiere…'; break;
+    case 'error':     text = 'Sync-Fehler'; break;
+    default:          text = pendingN ? `${pendingN} ausstehend` : 'synchronisiert'; if (pendingN) dot = 'pending';
+  }
+  $('#status').textContent = text;
+  $('#syncDot').className = 'dot ' + dot;
+  $('#syncBtn').title = s.error ? `Fehler: ${s.error}` :
+    s.lastSync ? `Zuletzt synchronisiert: ${s.lastSync.toLocaleTimeString('de-DE')}` : 'Synchronisierung';
+  if ($('#syncDlg').open) fillSyncDialog();
+}
+
+onSyncState(s => { syncState = s; updateStatus(); });
+addEventListener('online', updateStatus);
+addEventListener('offline', updateStatus);
+
+// lokale Änderungen -> kurz danach synchronisieren
+liveQuery(pendingCount).subscribe({
+  next: n => { pendingN = n; updateStatus(); if (n > 0) scheduleSync(); },
+  error: console.error
+});
+
+const sDlg = $('#syncDlg');
+function fillSyncDialog() {
+  const configured = isConfigured(), logged = isLoggedIn();
+  $('#sLoginBox').hidden = !configured || logged;
+  $('#sLogin').hidden = !configured || logged;
+  $('#sInfoBox').hidden = !logged;
+  $('#sLogout').hidden = !logged;
+  $('#sNow').hidden = !logged;
+  $('#sHint').textContent = configured ? '' : 'Sync ist nicht eingerichtet: Supabase-URL und Key in config.js eintragen.';
+  $('#sWho').textContent = logged ? `Angemeldet als ${syncState.email || '–'}` : '';
+  $('#sLast').textContent = syncState.lastSync
+    ? `Zuletzt synchronisiert: ${syncState.lastSync.toLocaleString('de-DE')}` + (pendingN ? ` · ${pendingN} ausstehend` : '')
+    : (pendingN ? `${pendingN} Änderungen ausstehend` : '');
+  if (syncState.error && !$('#sError').textContent) $('#sError').textContent = syncState.error;
+}
+
+$('#syncBtn').addEventListener('click', () => {
+  $('#sError').textContent = '';
+  fillSyncDialog();
+  sDlg.showModal();
+  if (!$('#sLoginBox').hidden) $('#sEmail').focus();
+});
+$('#sClose').addEventListener('click', () => sDlg.close());
+sDlg.addEventListener('click', e => { if (e.target === sDlg) sDlg.close(); });
+$('#sNow').addEventListener('click', () => { $('#sError').textContent = ''; syncNow(); });
+$('#sLogout').addEventListener('click', () => {
+  if (confirm('Abmelden? Die lokalen Daten bleiben auf diesem Gerät erhalten.')) { logout(); fillSyncDialog(); }
+});
+$('#syncForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('#sLogin').hidden) return;
+  const email = $('#sEmail').value.trim(), pw = $('#sPw').value;
+  if (!email || !pw) { $('#sError').textContent = 'E-Mail und Passwort eingeben.'; return; }
+  $('#sError').textContent = '';
+  $('#sLogin').disabled = true;
+  try {
+    await login(email, pw);
+    $('#sPw').value = '';
+    fillSyncDialog();
+  } catch (err) {
+    $('#sError').textContent = err instanceof TypeError ? 'Server nicht erreichbar.' : err.message;
+  } finally {
+    $('#sLogin').disabled = false;
+  }
+});
+
+startSync();
 
 navigator.storage?.persist?.();
 

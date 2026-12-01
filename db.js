@@ -25,7 +25,7 @@ db.version(3).stores({
   if (t.topicId === undefined) t.topicId = null;
 }));
 
-// v4: Personen + Zuweisung (assigneeId) an Aufgaben und Themen
+// v4: Personen + Zuweisung (assigneeId)
 export const DEFAULT_PERSONS = [
   { id: 'p-stephan',  name: 'Stephan',  initial: 'S', color: '#2563eb' },  // blau
   { id: 'p-kirsikka', name: 'Kirsikka', initial: 'K', color: '#ec4899' }   // rosa
@@ -45,14 +45,12 @@ db.version(4).stores({
   await seedPersons(tx.table('persons'));
 });
 
-// neue Datenbank: Personen direkt anlegen
 db.on('populate', tx => seedPersons(tx.table('persons')));
-// Absicherung, falls Personen fehlen (z. B. nach Import)
 db.on('ready', () => seedPersons(db.persons));
 
 const now = () => new Date().toISOString();
 
-function normalize(t) {
+export function normalize(t) {
   if (!STATUSES.includes(t.status)) t.status = t.done ? 'done' : 'open';
   t.done = !!t.done;
   if (typeof t.order !== 'number') t.order = Date.parse(t.createdAt) || Date.now();
@@ -98,7 +96,6 @@ export function moveTodo(id, status, topicId, order) {
     if (topicId) {
       const tp = await db.topics.get(topicId);
       if (tp) status = tp.status;
-      // in Erledigt -> Haken an, aus Erledigt heraus -> Haken aus, sonst unverändert
       done = status === 'done' ? true : (t.status === 'done' ? false : !!t.done);
     } else {
       done = status === 'done';
@@ -107,14 +104,13 @@ export function moveTodo(id, status, topicId, order) {
   });
 }
 
-// Checkbox einer Aufgabe
 export async function setTodoDone(id, checked) {
   const t = await db.todos.get(id);
   if (!t) return;
   if (t.topicId && await db.topics.get(t.topicId)) {
-    return updateTodo(id, { done: checked });          // im Thema: nur Haken
+    return updateTodo(id, { done: checked });                         // im Thema: nur Haken
   }
-  return moveTodo(id, checked ? 'done' : 'open', null, Date.now()); // einzeln: Spalte wechseln
+  return moveTodo(id, checked ? 'done' : 'open', null, Date.now());  // einzeln: Spalte wechseln
 }
 
 export function deleteTodo(id) {
@@ -154,10 +150,10 @@ export function setTopicDone(id, checked) {
 }
 
 export function toggleTopicCollapsed(id, collapsed) {
-  return db.topics.update(id, { collapsed });   // reine Ansicht, kein Sync nötig
+  return db.topics.update(id, { collapsed });   // reine Ansicht, wird nicht synchronisiert
 }
 
-// Thema löschen – Aufgaben bleiben als Einzelaufgaben in der Spalte erhalten
+// Thema löschen – Aufgaben bleiben als Einzelaufgaben erhalten
 export function deleteTopic(id) {
   return db.transaction('rw', db.todos, db.topics, async () => {
     const tp = await db.topics.get(id);
@@ -212,25 +208,23 @@ export async function exportAll() {
 export async function importAll(data) {
   const todos = Array.isArray(data) ? data : data?.todos;   // altes Format = reines Array
   const topics = Array.isArray(data) ? [] : (data?.topics || []);
-  if (!Array.isArray(todos) || !Array.isArray(topics)) throw new Error('Ungültiges Format');
   const persons = Array.isArray(data?.persons) ? data.persons : [];
+  if (!Array.isArray(todos) || !Array.isArray(topics)) throw new Error('Ungültiges Format');
   await db.transaction('rw', db.todos, db.topics, db.persons, async () => {
     for (const p of persons) if (p?.id && p.name) await db.persons.put(p);
     for (const [table, items] of [[db.topics, topics], [db.todos, todos]]) {
       for (const t of items) {
         if (!t || !t.id || typeof t.title !== 'string') continue;
         const local = await table.get(t.id);
-        // last write wins anhand updatedAt
-        if (!local || (t.updatedAt || '') > (local.updatedAt || '')) await table.put(normalize({ ...t }));
+        // last write wins; importierte Einträge werden beim nächsten Sync hochgeladen
+        if (!local || Date.parse(t.updatedAt || 0) > Date.parse(local.updatedAt || 0)) {
+          await table.put(normalize({ ...t, synced: 0 }));
+        }
       }
     }
   });
 }
 
-// Platzhalter für späteren Cloud-Sync
-export async function getUnsynced() {
-  return {
-    todos: await db.todos.where('synced').equals(0).toArray(),
-    topics: await db.topics.where('synced').equals(0).toArray()
-  };
+export async function pendingCount() {
+  return (await db.todos.where('synced').equals(0).count()) + (await db.topics.where('synced').equals(0).count());
 }

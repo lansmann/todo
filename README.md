@@ -1,27 +1,30 @@
-# ToDo-PWA (Dexie.js / IndexedDB)
+# ToDo-PWA (Dexie.js / IndexedDB + optional Supabase-Sync)
 
-## 1. Dexie herunterladen (einmalig)
-PowerShell:
+## Dateien
+index.html, style.css, app.js (UI), db.js (lokale DB), sync.js (Supabase-Sync),
+config.js (Supabase-Zugang), sw.js (Offline-Cache), manifest.json, icons/,
+supabase_setup.sql (einmalig im Supabase SQL Editor ausführen), lib/dexie.mjs (selbst laden)
+
+## 1. Dexie herunterladen
     Invoke-WebRequest https://cdn.jsdelivr.net/npm/dexie@4/dist/dexie.mjs -OutFile lib/dexie.mjs
 
-## 2. Lokal starten
-    python -m http.server 8000
--> http://localhost:8000  (nicht per file:// öffnen)
+## 2. Lokal testen
+    python -m http.server 8000      -> http://localhost:8000
 
-## 3. Handy
-HTTPS-Hosting (GitHub Pages / Netlify). Android: "App installieren", iOS: Teilen -> "Zum Home-Bildschirm".
+## 3. Supabase-Sync einrichten
+1. supabase.com -> neues Projekt (Region z. B. Frankfurt)
+2. SQL Editor -> Inhalt von supabase_setup.sql einfügen -> Run
+3. Authentication -> Benutzer anlegen (Stephan, Kirsikka) mit E-Mail + Passwort, "Auto Confirm"
+4. Authentication -> Einstellungen: neue Registrierungen (Sign ups) deaktivieren
+5. Project Settings -> API: Project URL + anon/publishable Key in config.js eintragen
+6. App öffnen -> oben rechts auf den Status klicken -> anmelden
 
-## Bedienung
-- Board: Offen / In Bearbeitung / Erledigt. Drag & Drop per Maus (ganze Karte) oder Touch (Anfasser ⠿), Esc bricht ab.
-- Themen: Gruppe von Aufgaben mit Datum + Haken. Thema verschieben -> Aufgaben wandern mit.
-  Aufgabe auf ein Thema ziehen -> wird zugeordnet; aus dem Thema in die Spalte ziehen -> Einzelaufgabe.
-  Thema löschen -> Aufgaben bleiben als Einzelaufgaben erhalten.
+## Sync-Verhalten
+- Änderungen werden lokal gespeichert und ca. 1,5 s später hochgeladen; zusätzlich alle 30 s,
+  beim Wechsel zurück in die App und wenn die Verbindung zurückkommt.
+- Offline weiterarbeiten ist möglich, ausstehende Änderungen werden nachgeholt.
+- Konflikte: die zuletzt geänderte Version gewinnt (updatedAt).
+- Nicht synchronisiert: Personenliste (fest in db.js), auf-/zugeklappte Themen, Filter.
 
-- Suche & Filter: Volltext (mehrere Wörter = UND), Typ, Thema, Fälligkeit, Erledigte ausblenden. Taste / oder Strg+F = Suche, Esc = leeren. Filter werden gespeichert (Suchtext nicht).
-
-- Personen: Stephan (S, blau), Kirsikka (K, rosa). Doppelklick (Touch: Doppeltipp) auf Aufgabe/Thema öffnet den Editor: Name, Datum, Person.
-
-## Hinweise
-- Nach Dateiänderungen in sw.js CACHE-Version erhöhen.
-- Schema-Änderungen: neue db.version(n) in db.js ergänzen, alte Versionen stehen lassen.
-- Export/Import (JSON) als Backup; alte Exporte (reines Array) werden weiterhin gelesen.
+## Updates
+APP_VERSION in app.js und CACHE in sw.js hochzählen, Dateien neu hochladen.

@@ -1,7 +1,7 @@
 // Service Worker: Cache-first für App-Shell -> App läuft komplett offline
-const CACHE = 'todo-v8';   // bei Änderungen hochzählen
+const CACHE = 'todo-v9';   // bei Änderungen hochzählen (zusammen mit APP_VERSION in app.js)
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './db.js',
+  './', './index.html', './style.css', './app.js', './db.js', './sync.js', './config.js',
   './lib/dexie.mjs', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
@@ -18,5 +18,6 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;   // Supabase-Anfragen nie cachen
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => hit || fetch(e.request)));
 });
