@@ -7,7 +7,7 @@ import { isConfigured, isLoggedIn, login, logout, syncNow, scheduleSync, startSy
 import { liveQuery } from './lib/dexie.mjs';
 
 // App-Version: bei jeder Änderung zusammen mit CACHE in sw.js hochzählen
-const APP_VERSION = 'v9';
+const APP_VERSION = 'v11';
 
 const $ = s => document.querySelector(s);
 const lists = {};
@@ -119,6 +119,7 @@ function render(board) {
   $('.filterbar').classList.toggle('active', active);
   $('#fInfo').textContent = active ? `${visStandalone.length} Aufgaben, ${visTopics.length} Themen` : '';
   updateTopicSelect(board.topics);
+  updateMe();
 }
 
 function el(tag, cls, text) {
@@ -241,6 +242,16 @@ function fillSelect(sel, topics) {
   sel.value = topics.some(t => t.id === cur) ? cur : '';
 }
 
+function fillPersonSelect(sel, selectedId) {
+  sel.length = 1;
+  for (const p of Object.values(personsById)) {
+    const o = el('option', '', p.name);
+    o.value = p.id;
+    sel.append(o);
+  }
+  sel.value = personsById[selectedId] ? selectedId : '';
+}
+
 function updateTopicSelect(topics) {
   fillSelect($('#topicSel'), topics);
   const f = $('#fTopic');
@@ -281,14 +292,7 @@ function openEditor(kind, item) {
   $('#edHeading').textContent = kind === 'topic' ? 'Thema bearbeiten' : 'Aufgabe bearbeiten';
   $('#edTitle').value = item.title;
   $('#edDue').value = item.dueDate || '';
-  const sel = $('#edPerson');
-  sel.length = 1;
-  for (const p of Object.values(personsById)) {
-    const o = el('option', '', p.name);
-    o.value = p.id;
-    sel.append(o);
-  }
-  sel.value = personsById[item.assigneeId] ? item.assigneeId : '';
+  fillPersonSelect($('#edPerson'), item.assigneeId);
   updateEdPreview();
   $('#edError').textContent = '';
   dlg.showModal();
@@ -418,6 +422,27 @@ document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.p
 document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pointerId) endDrag(false); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && drag?.started) endDrag(false); });
 
+// ---------- Smartphone: Leisten ein-/ausklappen ----------
+// Die Klasse .expanded wirkt nur per CSS unter 761 px; Tablet/PC zeigen immer alles.
+const addForm = $('#addForm');
+const filterbar = $('.filterbar');
+
+// Neue Aufgabe/Thema: offen, solange der Fokus in der Leiste ist oder schon etwas eingetragen wurde
+function updateAddExpanded() {
+  const focused = addForm.contains(document.activeElement);
+  const filled = !!($('#title').value.trim() || $('#due').value);
+  addForm.classList.toggle('expanded', focused || filled);
+}
+addForm.addEventListener('focusin', updateAddExpanded);
+// kurze Verzögerung: Fokuswechsel zu Datum/Auswahl/Button soll nicht zuklappen
+addForm.addEventListener('focusout', () => setTimeout(updateAddExpanded, 200));
+$('#title').addEventListener('input', updateAddExpanded);
+
+// Suche: offen, sobald Text eingegeben ist – oder ein Filter aktiv ist (damit „Zurücksetzen“ erreichbar bleibt)
+function updateFilterExpanded() {
+  filterbar.classList.toggle('expanded', !!$('#search').value.trim() || isFiltered());
+}
+
 // ---------- Filter-Bedienung ----------
 function saveFilters() {
   const { q, ...rest } = filters;              // Suchtext wird nicht gespeichert
@@ -430,6 +455,7 @@ function applyFilterUI() {
   $('#fDue').value = filters.due;
   $('#fHideDone').checked = filters.hideDone;
   $('#fTopic').value = filters.topic;
+  updateFilterExpanded();
 }
 
 function onFilterChange() {
@@ -440,11 +466,16 @@ function onFilterChange() {
   filters.hideDone = $('#fHideDone').checked;
   if (filters.topic && filters.type === 'single') { filters.type = 'all'; $('#fType').value = 'all'; }
   saveFilters();
+  updateFilterExpanded();
   render();
 }
 
 let searchTimer;
-$('#search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(onFilterChange, 120); });
+$('#search').addEventListener('input', () => {
+  updateFilterExpanded();                       // sofort ausklappen, Filtern leicht verzögert
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(onFilterChange, 120);
+});
 $('#search').addEventListener('keydown', e => {
   if (e.key === 'Escape') { $('#search').value = ''; onFilterChange(); $('#search').blur(); }
 });
@@ -476,6 +507,7 @@ function resetForm() {
   $('#title').value = '';
   $('#due').value = '';
   $('#title').focus();
+  updateAddExpanded();
 }
 
 $('#addForm').addEventListener('submit', async e => {
@@ -520,9 +552,37 @@ $('#importFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 
+// ---------- Angemeldete Person ----------
+// Zuordnung E-Mail -> Person: manuell im Sync-Dialog ("Ich bin") gespeichert,
+// sonst automatisch, wenn der Personenname im E-Mail-Namen vorkommt (z. B. stephan.xyz@… -> Stephan)
+const ME_KEY = email => `todo.me.${email.toLowerCase()}`;
+let syncState = { phase: 'local' };
+
+function currentMe() {
+  const email = syncState.email;
+  if (!isLoggedIn() || !email) return null;
+  const saved = localStorage.getItem(ME_KEY(email));
+  if (saved !== null) return personsById[saved] || null;     // '' = bewusst keine Person
+  const local = email.split('@')[0].toLowerCase();
+  return Object.values(personsById).find(p => local.includes(p.name.toLowerCase())) || null;
+}
+
+function updateMe() {
+  const box = $('#meAvatar');
+  const p = currentMe();
+  box.textContent = '';
+  box.hidden = !p;
+  if (p) {
+    const a = avatar(p);
+    a.title = `Angemeldet: ${p.name} (${syncState.email})`;
+    box.append(a);
+  }
+}
+
+$('#meAvatar').addEventListener('click', () => $('#syncBtn').click());
+
 // ---------- Sync-Status & Anmeldung ----------
 $('#version').textContent = APP_VERSION;
-let syncState = { phase: 'local' };
 let pendingN = 0;
 
 function updateStatus() {
@@ -540,6 +600,7 @@ function updateStatus() {
   $('#syncDot').className = 'dot ' + dot;
   $('#syncBtn').title = s.error ? `Fehler: ${s.error}` :
     s.lastSync ? `Zuletzt synchronisiert: ${s.lastSync.toLocaleTimeString('de-DE')}` : 'Synchronisierung';
+  updateMe();
   if ($('#syncDlg').open) fillSyncDialog();
 }
 
@@ -554,6 +615,14 @@ liveQuery(pendingCount).subscribe({
 });
 
 const sDlg = $('#syncDlg');
+
+function updateSMePreview() {
+  const box = $('#sMeAvatar');
+  box.textContent = '';
+  const p = personsById[$('#sMe').value];
+  if (p) box.append(avatar(p));
+}
+
 function fillSyncDialog() {
   const configured = isConfigured(), logged = isLoggedIn();
   $('#sLoginBox').hidden = !configured || logged;
@@ -563,11 +632,21 @@ function fillSyncDialog() {
   $('#sNow').hidden = !logged;
   $('#sHint').textContent = configured ? '' : 'Sync ist nicht eingerichtet: Supabase-URL und Key in config.js eintragen.';
   $('#sWho').textContent = logged ? `Angemeldet als ${syncState.email || '–'}` : '';
+  if (logged && document.activeElement !== $('#sMe')) {
+    fillPersonSelect($('#sMe'), currentMe()?.id || '');
+    updateSMePreview();
+  }
   $('#sLast').textContent = syncState.lastSync
     ? `Zuletzt synchronisiert: ${syncState.lastSync.toLocaleString('de-DE')}` + (pendingN ? ` · ${pendingN} ausstehend` : '')
     : (pendingN ? `${pendingN} Änderungen ausstehend` : '');
   if (syncState.error && !$('#sError').textContent) $('#sError').textContent = syncState.error;
 }
+
+$('#sMe').addEventListener('change', () => {
+  if (syncState.email) localStorage.setItem(ME_KEY(syncState.email), $('#sMe').value);
+  updateSMePreview();
+  updateMe();
+});
 
 $('#syncBtn').addEventListener('click', () => {
   $('#sError').textContent = '';

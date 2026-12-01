@@ -30,6 +30,10 @@ select{max-width:220px}
 @keyframes pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.dot.syncing{animation:none}}
 
+/* angemeldete Person in der Kopfzeile */
+.me{display:inline-flex;cursor:pointer}
+.me .avatar{width:28px;height:28px;font-size:.85rem;box-shadow:0 0 0 2px #fff}
+
 /* ---------- Leisten ---------- */
 .toolbar{display:flex;flex-direction:column;gap:12px;width:100%}
 .toolbar form,.toolbar .filterbar{width:100%;max-width:none;margin:0;padding:8px;background:var(--col);border-radius:10px}
@@ -107,19 +111,30 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 /* =========================================================
    Responsive Layout
-   Smartphone  < 761 px : 1 Spalte
-   Tablet      761–1279 : 3 schmale Spalten
+   Smartphone  < 761 px : 1 Spalte, Leisten eingeklappt
+   Tablet      761–1279 : 3 schmale Spalten, alles sichtbar
    PC          ≥ 1280   : volle Breite, Leisten jeweils einzeilig
    Full HD     ≥ 1600   : größere Abstände
    ========================================================= */
 @media (max-width:760px){
   main{padding:10px}
+  .toolbar{gap:8px}
   .board{grid-template-columns:1fr}
   #addForm > *{flex:1 1 auto}
   #addForm input[type=text]{flex:1 1 100%}
+  .filterbar input[type=search]{flex:1 1 100%}
   .filterbar select{flex:1 1 45%;max-width:none}
   .filterbar .finfo{margin-left:0}
+
+  /* Einklappen: nur das Textfeld bleibt sichtbar */
+  #addForm:not(.expanded) > :not(#title),
+  .filterbar:not(.expanded) > :not(#search){display:none}
+  #addForm.expanded > :not(#title),
+  .filterbar.expanded > :not(#search){animation:unfold .15s ease-out}
 }
+@keyframes unfold{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#addForm > *,.filterbar > *{animation:none !important}}
+
 @media (min-width:761px) and (max-width:1279px){
   main{padding:12px}
   .board{gap:10px}

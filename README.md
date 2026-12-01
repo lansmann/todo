@@ -12,19 +12,20 @@ supabase_setup.sql (einmalig im Supabase SQL Editor ausführen), lib/dexie.mjs (
     python -m http.server 8000      -> http://localhost:8000
 
 ## 3. Supabase-Sync einrichten
-1. supabase.com -> neues Projekt (Region z. B. Frankfurt)
+1. supabase.com -> neues Projekt (Region Frankfurt)
 2. SQL Editor -> Inhalt von supabase_setup.sql einfügen -> Run
-3. Authentication -> Benutzer anlegen (Stephan, Kirsikka) mit E-Mail + Passwort, "Auto Confirm"
-4. Authentication -> Einstellungen: neue Registrierungen (Sign ups) deaktivieren
-5. Project Settings -> API: Project URL + anon/publishable Key in config.js eintragen
+3. Authentication -> Users -> Add user (Stephan, Kirsikka), "Auto Confirm User"
+4. Authentication-Einstellungen: "Allow new users to sign up" ausschalten
+5. Connect bzw. Settings -> API Keys: Project URL + Publishable Key in config.js
 6. App öffnen -> oben rechts auf den Status klicken -> anmelden
 
-## Sync-Verhalten
-- Änderungen werden lokal gespeichert und ca. 1,5 s später hochgeladen; zusätzlich alle 30 s,
-  beim Wechsel zurück in die App und wenn die Verbindung zurückkommt.
-- Offline weiterarbeiten ist möglich, ausstehende Änderungen werden nachgeholt.
-- Konflikte: die zuletzt geänderte Version gewinnt (updatedAt).
-- Nicht synchronisiert: Personenliste (fest in db.js), auf-/zugeklappte Themen, Filter.
+## Angemeldete Person
+Automatisch, wenn der Name in der E-Mail steht (stephan.xyz@… -> Stephan),
+sonst im Sync-Dialog unter "Ich bin" auswählen (pro Gerät und E-Mail gespeichert).
+
+## Smartphone-Ansicht (< 761 px)
+Eingabe- und Suchleiste zeigen zunächst nur das Textfeld. Die übrigen Optionen klappen
+beim Tippen ins Eingabefeld bzw. bei Sucheingabe (oder aktivem Filter) aus.
 
 ## Updates
 APP_VERSION in app.js und CACHE in sw.js hochzählen, Dateien neu hochladen.

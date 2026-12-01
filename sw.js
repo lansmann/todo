@@ -1,5 +1,5 @@
 // Service Worker: Cache-first für App-Shell -> App läuft komplett offline
-const CACHE = 'todo-v9';   // bei Änderungen hochzählen (zusammen mit APP_VERSION in app.js)
+const CACHE = 'todo-v11';   // bei Änderungen hochzählen (zusammen mit APP_VERSION in app.js)
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './db.js', './sync.js', './config.js',
   './lib/dexie.mjs', './manifest.json',

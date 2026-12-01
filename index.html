@@ -16,6 +16,7 @@
   <header>
     <h1>ToDo</h1>
     <span class="status">
+      <span id="meAvatar" class="me" hidden></span>
       <button type="button" id="syncBtn" class="syncbtn" title="Synchronisierung">
         <span id="syncDot" class="dot"></span><span id="status"></span>
       </button>
@@ -25,6 +26,7 @@
 
   <main>
     <div class="toolbar">
+      <!-- Smartphone: nur Textfeld sichtbar, Rest klappt beim Antippen aus (Klasse .expanded) -->
       <form id="addForm">
         <input id="title" type="text" placeholder="Neue Aufgabe / neues Thema…" autocomplete="off" required>
         <input id="due" type="date" title="Fällig am">
@@ -35,6 +37,7 @@
         <button type="button" id="addTopicBtn" class="secondary">+ Thema</button>
       </form>
 
+      <!-- Smartphone: nur Suchfeld sichtbar, Filter klappen bei Texteingabe aus -->
       <section class="filterbar" aria-label="Suche und Filter">
         <input id="search" type="search" placeholder="Suchen… ( / )" autocomplete="off" title="Sucht in Themen und Aufgaben (Taste / zum Fokussieren, Esc zum Leeren)">
         <select id="fType" title="Typ">
@@ -120,6 +123,11 @@
       </div>
       <div id="sInfoBox">
         <p id="sWho"></p>
+        <label for="sMe">Ich bin</label>
+        <div class="edrow">
+          <span id="sMeAvatar" class="edavatar"></span>
+          <select id="sMe"><option value="">– keine Person –</option></select>
+        </div>
         <p id="sLast" class="muted"></p>
       </div>
       <p id="sHint" class="muted"></p>
