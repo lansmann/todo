@@ -33,6 +33,9 @@
         <select id="topicSel" title="Thema der neuen Aufgabe">
           <option value="">– ohne Thema –</option>
         </select>
+        <select id="newPerson" title="Person für die neue Aufgabe / das neue Thema">
+          <option value="">– niemand –</option>
+        </select>
         <button type="submit">+ Aufgabe</button>
         <button type="button" id="addTopicBtn" class="secondary">+ Thema</button>
       </form>
@@ -76,11 +79,6 @@
       </div>
     </section>
 
-    <footer class="actions">
-      <button type="button" id="clearDone">Erledigte löschen</button>
-      <button type="button" id="exportBtn">Export JSON</button>
-      <label class="btn">Import JSON<input type="file" id="importFile" accept=".json" hidden></label>
-    </footer>
   </main>
 
   <!-- Editor für Aufgaben/Themen -->
@@ -131,6 +129,15 @@
         <p id="sLast" class="muted"></p>
       </div>
       <p id="sHint" class="muted"></p>
+
+      <div class="dlgsection">
+        <h4>Daten</h4>
+        <div class="datarow">
+          <button type="button" id="exportBtn">Export JSON</button>
+          <label class="btn">Import JSON<input type="file" id="importFile" accept=".json" hidden></label>
+          <button type="button" id="clearDone" class="dangerbtn">Erledigte löschen</button>
+        </div>
+      </div>
       <p id="sError" class="ederror" aria-live="polite"></p>
       <div class="edbuttons">
         <button type="button" id="sClose">Schließen</button>

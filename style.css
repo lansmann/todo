@@ -106,8 +106,13 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .edbuttons{display:flex;justify-content:flex-end;gap:8px;margin-top:6px;flex-wrap:wrap}
 .edbuttons .primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 [hidden]{display:none !important}
+.dlgsection{border-top:1px solid var(--border);margin-top:8px;padding-top:10px}
+.dlgsection h4{margin:0 0 8px;font-size:.9rem;color:var(--muted);font-weight:600}
+.datarow{display:flex;gap:8px;flex-wrap:wrap}
+.datarow > *{flex:1 1 auto;text-align:center}
+.dlgform .datarow .btn{margin-top:0;font-size:inherit;color:var(--fg)}
+.dangerbtn{color:var(--danger);border-color:var(--danger)}
 
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 
 /* =========================================================
    Responsive Layout

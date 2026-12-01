@@ -7,7 +7,7 @@ import { isConfigured, isLoggedIn, login, logout, syncNow, scheduleSync, startSy
 import { liveQuery } from './lib/dexie.mjs';
 
 // App-Version: bei jeder Änderung zusammen mit CACHE in sw.js hochzählen
-const APP_VERSION = 'v11';
+const APP_VERSION = 'v12';
 
 const $ = s => document.querySelector(s);
 const lists = {};
@@ -119,6 +119,7 @@ function render(board) {
   $('.filterbar').classList.toggle('active', active);
   $('#fInfo').textContent = active ? `${visStandalone.length} Aufgaben, ${visTopics.length} Themen` : '';
   updateTopicSelect(board.topics);
+  if (document.activeElement !== $('#newPerson')) fillPersonSelect($('#newPerson'), $('#newPerson').value);
   updateMe();
 }
 
@@ -514,14 +515,14 @@ $('#addForm').addEventListener('submit', async e => {
   e.preventDefault();
   const title = $('#title').value.trim();
   if (!title) return;
-  await addTodo(title, $('#due').value, $('#topicSel').value || null);
+  await addTodo(title, $('#due').value, $('#topicSel').value || null, $('#newPerson').value || null);
   resetForm();
 });
 
 $('#addTopicBtn').addEventListener('click', async () => {
   const title = $('#title').value.trim();
   if (!title) { $('#title').focus(); return; }
-  const tp = await addTopic(title, $('#due').value);
+  const tp = await addTopic(title, $('#due').value, $('#newPerson').value || null);
   resetForm();
   setTimeout(() => { $('#topicSel').value = tp.id; }, 50);   // neues Thema vorauswählen
 });

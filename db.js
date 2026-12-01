@@ -75,10 +75,11 @@ function baseItem(title, dueDate) {
 }
 
 // ---------- Aufgaben ----------
-export async function addTodo(title, dueDate = null, topicId = null) {
+export async function addTodo(title, dueDate = null, topicId = null, assigneeId = null) {
   const topic = topicId ? await db.topics.get(topicId) : null;
   const status = topic && !topic.deleted ? topic.status : 'open';
-  const todo = { ...baseItem(title, dueDate), status, done: status === 'done', topicId: topic ? topicId : null };
+  const todo = { ...baseItem(title, dueDate), status, done: status === 'done', topicId: topic ? topicId : null,
+                 assigneeId: assigneeId || null };
   await db.todos.add(todo);
   return todo;
 }
@@ -118,8 +119,8 @@ export function deleteTodo(id) {
 }
 
 // ---------- Themen ----------
-export async function addTopic(title, dueDate = null) {
-  const topic = { ...baseItem(title, dueDate), status: 'open', done: false, collapsed: false };
+export async function addTopic(title, dueDate = null, assigneeId = null) {
+  const topic = { ...baseItem(title, dueDate), status: 'open', done: false, collapsed: false, assigneeId: assigneeId || null };
   await db.topics.add(topic);
   return topic;
 }
